@@ -151,7 +151,8 @@ class ObservationReportController extends Controller
                 ->join('rubrics_proposition as prop', 'sub.proposition_id', '=', 'prop.id')
                 ->join('observations_rating as rt', 'ir.rating_id', '=', 'rt.id')
                 ->where('o.group_id', $groupId)
-                ->where('o.observee_id', $uraId);
+                ->where('o.observee_id', $uraId)
+                ->where('o.is_published', true);
 
             $this->applyDateFilter($query, 'o.created', $request);
 
@@ -556,7 +557,8 @@ class ObservationReportController extends Controller
     private function computeActivityReport(string $groupId, ?string $uraId, Request $request): array
     {
         $obsQuery = DB::table('observations_observation as o')
-            ->where('o.group_id', $groupId);
+            ->where('o.group_id', $groupId)
+            ->where('o.is_published', true);
 
         if ($uraId) {
             $obsQuery->where('o.observee_id', $uraId);
@@ -589,7 +591,8 @@ class ObservationReportController extends Controller
             ->join('observations_evidence as e', 'ir.evidence_id', '=', 'e.id')
             ->join('observations_observation as o', 'e.observation_id', '=', 'o.id')
             ->join('observations_rating as rt', 'ir.rating_id', '=', 'rt.id')
-            ->where('o.group_id', $groupId);
+            ->where('o.group_id', $groupId)
+            ->where('o.is_published', true);
 
         if ($uraId) {
             $ratingQuery->where('o.observee_id', $uraId);
@@ -617,7 +620,8 @@ class ObservationReportController extends Controller
             ->join('rubrics_subproposition as sub', 'ind.subproposition_id', '=', 'sub.id')
             ->join('rubrics_proposition as prop', 'sub.proposition_id', '=', 'prop.id')
             ->join('observations_rating as rt', 'ir.rating_id', '=', 'rt.id')
-            ->where('o.group_id', $groupId);
+            ->where('o.group_id', $groupId)
+            ->where('o.is_published', true);
 
         if ($uraId) {
             $query->where('o.observee_id', $uraId);
@@ -707,6 +711,7 @@ class ObservationReportController extends Controller
 
         $obsForQuery = DB::table('observations_observation as o')
             ->where('o.group_id', $groupId)
+            ->where('o.is_published', true)
             ->whereIn('o.observee_id', $uraIds);
         $this->applyDateFilter($obsForQuery, 'o.created', $request);
 
@@ -718,6 +723,7 @@ class ObservationReportController extends Controller
 
         $obsByQuery = DB::table('observations_observation as o')
             ->where('o.group_id', $groupId)
+            ->where('o.is_published', true)
             ->whereIn('o.observer_id', $uraIds);
         $this->applyDateFilter($obsByQuery, 'o.created', $request);
 
@@ -732,6 +738,7 @@ class ObservationReportController extends Controller
             ->join('observations_observation as o', 'e.observation_id', '=', 'o.id')
             ->join('observations_rating as rt', 'ir.rating_id', '=', 'rt.id')
             ->where('o.group_id', $groupId)
+            ->where('o.is_published', true)
             ->whereIn('o.observee_id', $uraIds);
         $this->applyDateFilter($ratingQuery, 'o.created', $request);
 
