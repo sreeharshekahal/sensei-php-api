@@ -427,7 +427,7 @@ class UserRoleAccountController extends Controller
                 ->join('access_group_users as gu', 'gu.group_id', '=', 'g.id')
                 ->where('gu.userroleaccount_id', $ura->id)
                 ->select('g.*')
-                ->orderBy('g.updated', 'desc')
+                ->orderBy('g.title', 'asc')
                 ->get();
 
             $results = app(GroupController::class)->formatGroupDetails($groups);

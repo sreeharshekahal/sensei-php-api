@@ -11,7 +11,7 @@ use Illuminate\Support\Str;
 class GroupController extends Controller
 {
     /**
-     * List paginated groups accessible to the logged-in user.
+     * List groups accessible to the logged-in user (paginated only when pagination params are provided).
      */
     public function index(Request $request)
     {
@@ -44,27 +44,23 @@ class GroupController extends Controller
 
             $total = $query->count();
 
-            $limit = (int)$request->query('limit', $request->query('page_size', 10));
-            $limit = max(1, min($limit, 1000));
+            $pagination = $this->resolvePagination($request);
 
-            $offset = (int)$request->query('offset', 0);
-            if ($request->filled('page') && !$request->filled('offset')) {
-                $page = max(1, (int)$request->query('page'));
-                $offset = ($page - 1) * $limit;
+            $groupsQuery = $query->select('g.*')
+                ->orderBy('g.title', 'asc');
+
+            if ($pagination !== null) {
+                $groupsQuery->offset($pagination['offset'])->limit($pagination['limit']);
             }
 
-            $groups = $query->select('g.*')
-                ->orderBy('g.updated', 'desc')
-                ->offset($offset)
-                ->limit($limit)
-                ->get();
+            $groups = $groupsQuery->get();
 
             $results = $this->formatGroupDetails($groups);
 
             return response()->json([
                 'count'    => $total,
-                'next'     => $this->buildNextUrl($request, $offset, $limit, $total),
-                'previous' => $this->buildPrevUrl($request, $offset, $limit),
+                'next'     => $pagination ? $this->buildNextUrl($request, $pagination['offset'], $pagination['limit'], $total) : null,
+                'previous' => $pagination ? $this->buildPrevUrl($request, $pagination['offset'], $pagination['limit']) : null,
                 'results'  => $results,
             ], 200);
 
@@ -416,17 +412,15 @@ class GroupController extends Controller
 
             $total = $query->count();
 
-            $limit = (int)$request->query('limit', $request->query('page_size', 1000));
-            $offset = (int)$request->query('offset', 0);
-            if ($request->filled('page') && !$request->filled('offset')) {
-                $page = max(1, (int)$request->query('page'));
-                $offset = ($page - 1) * $limit;
+            $pagination = $this->resolvePagination($request);
+
+            $groupsQuery = $query->orderBy('title', 'asc');
+
+            if ($pagination !== null) {
+                $groupsQuery->offset($pagination['offset'])->limit($pagination['limit']);
             }
 
-            $groups = $query->orderBy('title', 'asc')
-                ->offset($offset)
-                ->limit($limit)
-                ->get();
+            $groups = $groupsQuery->get();
 
             $groupIds = $groups->pluck('id')->toArray();
 
@@ -487,8 +481,8 @@ class GroupController extends Controller
 
             return response()->json([
                 'count'    => $total,
-                'next'     => $this->buildNextUrl($request, $offset, $limit, $total),
-                'previous' => $this->buildPrevUrl($request, $offset, $limit),
+                'next'     => $pagination ? $this->buildNextUrl($request, $pagination['offset'], $pagination['limit'], $total) : null,
+                'previous' => $pagination ? $this->buildPrevUrl($request, $pagination['offset'], $pagination['limit']) : null,
                 'results'  => $results,
             ], 200);
 
@@ -694,6 +688,32 @@ class GroupController extends Controller
             'role_id' => $item->role_id ?? null,
             'account' => $item->account_id ?? null,
         ];
+    }
+
+    /**
+     * Resolve pagination parameters only when explicitly provided in the request.
+     */
+    private function resolvePagination(Request $request): ?array
+    {
+        $hasPagination = $request->filled('limit')
+            || $request->filled('page_size')
+            || $request->filled('page')
+            || $request->filled('offset');
+
+        if (!$hasPagination) {
+            return null;
+        }
+
+        $limit = (int) $request->query('limit', $request->query('page_size', 10));
+        $limit = max(1, min($limit, 1000));
+
+        $offset = max(0, (int) $request->query('offset', 0));
+        if ($request->filled('page') && !$request->filled('offset')) {
+            $page = max(1, (int) $request->query('page'));
+            $offset = ($page - 1) * $limit;
+        }
+
+        return ['limit' => $limit, 'offset' => $offset];
     }
 
     private function buildNextUrl(Request $request, int $offset, int $limit, int $total): ?string
