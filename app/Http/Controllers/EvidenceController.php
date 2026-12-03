@@ -89,7 +89,7 @@ class EvidenceController extends Controller
                 });
             }
 
-            $total = $query->distinct()->count('e.id');
+            $total = (clone $query)->distinct()->count('e.id');
 
             $limit = (int)$request->query('limit', $request->query('page_size', 10));
             $limit = max(1, min($limit, 1000));
@@ -110,7 +110,7 @@ class EvidenceController extends Controller
                     ->orderBy(DB::raw('COUNT(ir_cnt.id)'), $orderDirection);
             } else {
                 $orderField = in_array($orderField, ['created', 'updated', 'title']) ? $orderField : 'created';
-                $query->orderBy("e.{$orderField}", $orderDirection);
+                $query->distinct()->orderBy("e.{$orderField}", $orderDirection);
             }
 
             $evidences = $query->select([
@@ -122,7 +122,6 @@ class EvidenceController extends Controller
                 'e.created',
                 'e.updated',
             ])
-                ->distinct()
                 ->offset($offset)
                 ->limit($limit)
                 ->get();
@@ -395,9 +394,13 @@ class EvidenceController extends Controller
             $path = $att->path;
             if ($path && !str_starts_with($path, 'http://') && !str_starts_with($path, 'https://')) {
                 try {
-                    $path = Storage::disk('s3')->url($path);
-                } catch (\Exception $e) {
-                    $path = url('storage/' . $path);
+                    if (config('filesystems.disks.s3.bucket')) {
+                        $path = Storage::disk('s3')->url($path);
+                    } else {
+                        $path = $path;
+                    }
+                } catch (\Throwable $e) {
+                    $path = $path;
                 }
             }
 
