@@ -35,11 +35,11 @@ class GroupController extends Controller
             }
 
             if ($request->filled('title')) {
-                $query->where('g.title', 'like', '%' . $request->query('title') . '%');
+                $query->where('g.title', 'ilike', '%' . $request->query('title') . '%');
             }
 
             if ($request->filled('search')) {
-                $query->where('g.title', 'like', '%' . $request->query('search') . '%');
+                $query->where('g.title', 'ilike', '%' . $request->query('search') . '%');
             }
 
             $total = $query->count();
@@ -440,10 +440,10 @@ class GroupController extends Controller
             if ($request->filled('name')) {
                 $searchTerm = '%' . $request->query('name') . '%';
                 $pivotQuery->where(function ($q) use ($searchTerm) {
-                    $q->where('u.username', 'like', $searchTerm)
-                      ->orWhere('u.first_name', 'like', $searchTerm)
-                      ->orWhere('u.last_name', 'like', $searchTerm)
-                      ->orWhere(DB::raw("CONCAT(u.first_name, ' ', u.last_name)"), 'like', $searchTerm);
+                    $q->where('u.username', 'ilike', $searchTerm)
+                      ->orWhere('u.first_name', 'ilike', $searchTerm)
+                      ->orWhere('u.last_name', 'ilike', $searchTerm)
+                      ->orWhere(DB::raw("CONCAT(u.first_name, ' ', u.last_name)"), 'ilike', $searchTerm);
                 });
             }
 

@@ -512,7 +512,7 @@ class ObservationReportController extends Controller
 
             return response()->json([
                 'stats' => $data['stats'],
-            ], 200);
+            ], 200, [], JSON_PRESERVE_ZERO_FRACTION);
         } catch (\Exception $e) {
             return response()->json([
                 'error'   => 'Failed to retrieve group advance trends.',
@@ -545,7 +545,7 @@ class ObservationReportController extends Controller
 
             return response()->json([
                 'stats' => $data['stats'],
-            ], 200);
+            ], 200, [], JSON_PRESERVE_ZERO_FRACTION);
         } catch (\Exception $e) {
             return response()->json([
                 'error'   => 'Failed to retrieve member advance trends.',
@@ -857,7 +857,7 @@ class ObservationReportController extends Controller
                 'role_id'    => $m->role_id,
                 'account'    => $m->account_id,
             ],
-            'avg_rating'                 => $stat['avg_rating'],
+            'avg_rating'                 => (float)$stat['avg_rating'],
             'unique_indicators_marked'   => $stat['unique_indicators_marked'],
             'observation_count_by_user'  => $stat['observation_count_by_user'],
             'observation_count_for_user' => $stat['observation_count_for_user'],
@@ -975,7 +975,7 @@ class ObservationReportController extends Controller
 
             $results[] = [
                 'title'       => $entity->title,
-                'avg_rating'  => $count > 0 ? round(array_sum($scores) / $count, 2) : 0,
+                'avg_rating'  => (float)$count > 0 ? round(array_sum($scores) / $count, 2) : 0,
                 'frequency'   => $count,
                 'percentiles' => $pctList,
             ];

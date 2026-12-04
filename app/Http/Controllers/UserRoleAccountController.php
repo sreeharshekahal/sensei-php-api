@@ -274,10 +274,10 @@ class UserRoleAccountController extends Controller
             if ($request->filled('search')) {
                 $searchTerm = '%' . $request->query('search') . '%';
                 $query->where(function ($q) use ($searchTerm) {
-                    $q->where('u.username', 'like', $searchTerm)
-                      ->orWhere('u.first_name', 'like', $searchTerm)
-                      ->orWhere('u.last_name', 'like', $searchTerm)
-                      ->orWhere('r.title', 'like', $searchTerm);
+                    $q->where('u.username', 'ilike', $searchTerm)
+                      ->orWhere('u.first_name', 'ilike', $searchTerm)
+                      ->orWhere('u.last_name', 'ilike', $searchTerm)
+                      ->orWhere('r.title', 'ilike', $searchTerm);
                 });
             }
 
