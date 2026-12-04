@@ -495,15 +495,10 @@ class ObservationReportController extends Controller
 
     /**
      * GET /groups/{groupId}/advance-trends/{levelId}
-     * GET /groups/{groupId}/user-role-account/{uraId}/advance-trends/{levelId}
      */
-    public function advanceTrends(Request $request)
+    public function groupAdvanceTrends(Request $request, string $groupId, string $levelId)
     {
-        $groupId = (string) $request->route('groupId');
-        $levelId = (string) $request->route('levelId');
-        $uraId = $request->route('uraId');
-
-        if (!Str::isUuid($groupId) || !Str::isUuid($levelId) || ($uraId !== null && !Str::isUuid($uraId))) {
+        if (!Str::isUuid($groupId) || !Str::isUuid($levelId)) {
             return response()->json(['detail' => 'Not found.'], 404);
         }
 
@@ -512,31 +507,48 @@ class ObservationReportController extends Controller
             return response()->json(['detail' => 'Group not found.'], 404);
         }
 
-        if ($uraId !== null) {
-            $member = DB::table('access_userroleaccount')->where('id', $uraId)->first();
-            if (!$member) {
-                return response()->json(['detail' => 'Member not found.'], 404);
-            }
+        try {
+            $data = $this->computeAdvanceTrends($groupId, $levelId, $request);
+
+            return response()->json([
+                'stats' => $data['stats'],
+            ], 200);
+        } catch (\Exception $e) {
+            return response()->json([
+                'error'   => 'Failed to retrieve group advance trends.',
+                'details' => $e->getMessage(),
+            ], 500);
+        }
+    }
+
+    /**
+     * GET /groups/{groupId}/user-role-account/{uraId}/advance-trends/{levelId}
+     */
+    public function memberAdvanceTrends(Request $request, string $groupId, string $uraId, string $levelId)
+    {
+        if (!Str::isUuid($groupId) || !Str::isUuid($uraId) || !Str::isUuid($levelId)) {
+            return response()->json(['detail' => 'Not found.'], 404);
+        }
+
+        $group = DB::table('access_group')->where('id', $groupId)->first();
+        if (!$group) {
+            return response()->json(['detail' => 'Group not found.'], 404);
+        }
+
+        $member = DB::table('access_userroleaccount')->where('id', $uraId)->first();
+        if (!$member) {
+            return response()->json(['detail' => 'Member not found.'], 404);
         }
 
         try {
             $data = $this->computeAdvanceTrends($groupId, $levelId, $request, $uraId);
 
-            if ($uraId !== null) {
-                return response()->json([
-                    'stats' => $data['stats'],
-                ], 200);
-            }
-
             return response()->json([
-                'group'       => ['id' => $group->id, 'title' => $group->title],
-                'level'       => $data['level'],
-                'level_value' => $levelId,
-                'trends'      => $data['trends'],
+                'stats' => $data['stats'],
             ], 200);
         } catch (\Exception $e) {
             return response()->json([
-                'error'   => 'Failed to retrieve advance trends.',
+                'error'   => 'Failed to retrieve member advance trends.',
                 'details' => $e->getMessage(),
             ], 500);
         }
@@ -945,8 +957,13 @@ class ObservationReportController extends Controller
             $pctList = [];
             foreach ($percentiles as $p) {
                 if ($count > 0) {
-                    $idx = (int) floor(($p / 100) * ($count - 1));
-                    $val = (float) $scores[$idx];
+                    $pos = ($p / 100) * ($count - 1);
+                    $low = (int) floor($pos);
+                    $high = (int) ceil($pos);
+                    $frac = $pos - $low;
+                    $val = $low === $high
+                        ? (float) $scores[$low]
+                        : round((float) ($scores[$low] + ($scores[$high] - $scores[$low]) * $frac), 10);
                 } else {
                     $val = 0.0;
                 }
