@@ -957,8 +957,13 @@ class ObservationReportController extends Controller
             $pctList = [];
             foreach ($percentiles as $p) {
                 if ($count > 0) {
-                    $idx = (int) floor(($p / 100) * ($count - 1));
-                    $val = (float) $scores[$idx];
+                    $pos = ($p / 100) * ($count - 1);
+                    $low = (int) floor($pos);
+                    $high = (int) ceil($pos);
+                    $frac = $pos - $low;
+                    $val = $low === $high
+                        ? (float) $scores[$low]
+                        : round((float) ($scores[$low] + ($scores[$high] - $scores[$low]) * $frac), 10);
                 } else {
                     $val = 0.0;
                 }
