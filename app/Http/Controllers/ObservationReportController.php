@@ -430,7 +430,6 @@ class ObservationReportController extends Controller
                 'count'    => $total,
                 'next'     => $next,
                 'previous' => $previous,
-                'level'    => $data['level'],
                 'results'  => $paged,
             ], 200);
         } catch (\Exception $e) {
@@ -473,7 +472,7 @@ class ObservationReportController extends Controller
             ];
 
             foreach ($data['rows'] as $row) {
-                $lines[] = "{$row['title']} | Avg: " . number_format($row['average_score'], 2) . " | Ratings: {$row['ratings_count']} | Obs: {$row['observations_count']}";
+                $lines[] = "{$row['title']} | Avg: " . number_format($row['avg_rating'], 2) . " | Frequency: {$row['frequency']}";
             }
 
             if (empty($data['rows'])) {
@@ -857,6 +856,11 @@ class ObservationReportController extends Controller
 
         $this->applyDateFilter($query, 'o.created', $request);
 
+        $entityTable = match ($level) {
+            'indicator'      => 'rubrics_indicator',
+            'subproposition' => 'rubrics_subproposition',
+            default          => 'rubrics_proposition',
+        };
         $entityCol = match ($level) {
             'indicator'      => 'ind.id',
             'subproposition' => 'sub.id',
@@ -867,6 +871,23 @@ class ObservationReportController extends Controller
             'subproposition' => 'sub.title',
             default          => 'prop.title',
         };
+
+        $entitiesQuery = DB::table($entityTable)->select(['id', 'title']);
+        if (!empty($levelValues)) {
+            $entitiesQuery->whereIn('id', $levelValues);
+        }
+        $entitiesById = $entitiesQuery->get()->keyBy('id');
+
+        if (!empty($levelValues)) {
+            $orderedEntities = [];
+            foreach ($levelValues as $lv) {
+                if ($entitiesById->has($lv)) {
+                    $orderedEntities[] = $entitiesById->get($lv);
+                }
+            }
+        } else {
+            $orderedEntities = $entitiesById->values()->all();
+        }
 
         if (!empty($levelValues)) {
             $query->whereIn($entityCol, $levelValues);
@@ -880,47 +901,37 @@ class ObservationReportController extends Controller
         ])
             ->get();
 
-        $grouped = [];
+        $scoresByEntity = [];
         foreach ($rawRows as $row) {
-            $eid = $row->entity_id;
-            if (!isset($grouped[$eid])) {
-                $grouped[$eid] = [
-                    'id'              => $eid,
-                    'title'           => $row->entity_title,
-                    'scores'          => [],
-                    'observation_ids' => [],
-                ];
-            }
-            $grouped[$eid]['scores'][] = (float) $row->score;
-            $grouped[$eid]['observation_ids'][$row->observation_id] = true;
+            $scoresByEntity[$row->entity_id][] = (float) $row->score;
         }
 
         $results = [];
-        foreach ($grouped as $item) {
-            $scores = $item['scores'];
+        foreach ($orderedEntities as $entity) {
+            $scores = $scoresByEntity[$entity->id] ?? [];
             sort($scores);
             $count = count($scores);
 
-            $row = [
-                'id'                 => $item['id'],
-                'title'              => $item['title'],
-                'average_score'      => $count > 0 ? round(array_sum($scores) / $count, 2) : 0.0,
-                'min_score'          => $count > 0 ? $scores[0] : 0.0,
-                'max_score'          => $count > 0 ? $scores[$count - 1] : 0.0,
-                'ratings_count'      => $count,
-                'observations_count' => count($item['observation_ids']),
-            ];
-
-            if (!empty($percentiles) && $count > 0) {
-                $pctMap = [];
-                foreach ($percentiles as $p) {
+            $pctList = [];
+            foreach ($percentiles as $p) {
+                if ($count > 0) {
                     $idx = (int) floor(($p / 100) * ($count - 1));
-                    $pctMap["p{$p}"] = $scores[$idx];
+                    $val = (float) $scores[$idx];
+                } else {
+                    $val = 0.0;
                 }
-                $row['percentiles'] = $pctMap;
+                $pctList[] = [
+                    'percentile_for' => (int) $p,
+                    'value'          => $val,
+                ];
             }
 
-            $results[] = $row;
+            $results[] = [
+                'title'       => $entity->title,
+                'avg_rating'  => $count > 0 ? round(array_sum($scores) / $count, 2) : 0,
+                'frequency'   => $count,
+                'percentiles' => $pctList,
+            ];
         }
 
         return [
