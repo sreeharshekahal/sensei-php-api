@@ -389,10 +389,11 @@ class ObservationReportController extends Controller
 
     /**
      * GET /groups/{groupId}/observation-advance-report
+     * GET /groups/{groupId}/user-role-account/{uraId}/observation-advance-report
      */
-    public function advanceReport(Request $request, string $groupId)
+    public function advanceReport(Request $request, string $groupId, ?string $uraId = null)
     {
-        if (!Str::isUuid($groupId)) {
+        if (!Str::isUuid($groupId) || ($uraId !== null && !Str::isUuid($uraId))) {
             return response()->json(['detail' => 'Not found.'], 404);
         }
 
@@ -401,8 +402,15 @@ class ObservationReportController extends Controller
             return response()->json(['detail' => 'Group not found.'], 404);
         }
 
+        if ($uraId !== null) {
+            $member = DB::table('access_userroleaccount')->where('id', $uraId)->first();
+            if (!$member) {
+                return response()->json(['detail' => 'Member not found.'], 404);
+            }
+        }
+
         try {
-            $data = $this->computeAdvanceReport($groupId, $request);
+            $data = $this->computeAdvanceReport($groupId, $request, $uraId);
             $total = count($data['rows']);
 
             $pageSize = max(1, min((int) $request->query('page_size', $request->query('limit', 1000)), 1000));
@@ -435,10 +443,11 @@ class ObservationReportController extends Controller
 
     /**
      * GET /groups/{groupId}/observation-advance-report/download_report
+     * GET /groups/{groupId}/user-role-account/{uraId}/observation-advance-report/download_report
      */
-    public function downloadAdvanceReport(Request $request, string $groupId)
+    public function downloadAdvanceReport(Request $request, string $groupId, ?string $uraId = null)
     {
-        if (!Str::isUuid($groupId)) {
+        if (!Str::isUuid($groupId) || ($uraId !== null && !Str::isUuid($uraId))) {
             return response()->json(['detail' => 'Not found.'], 404);
         }
 
@@ -447,8 +456,15 @@ class ObservationReportController extends Controller
             return response()->json(['detail' => 'Group not found.'], 404);
         }
 
+        if ($uraId !== null) {
+            $member = DB::table('access_userroleaccount')->where('id', $uraId)->first();
+            if (!$member) {
+                return response()->json(['detail' => 'Member not found.'], 404);
+            }
+        }
+
         try {
-            $data = $this->computeAdvanceReport($groupId, $request);
+            $data = $this->computeAdvanceReport($groupId, $request, $uraId);
             $lines = [
                 "Group: {$group->title}",
                 "Level: {$data['level']}",
@@ -807,7 +823,7 @@ class ObservationReportController extends Controller
         ];
     }
 
-    private function computeAdvanceReport(string $groupId, Request $request): array
+    private function computeAdvanceReport(string $groupId, Request $request, ?string $uraId = null): array
     {
         $level = $request->query('level', 'proposition');
         if (!in_array($level, ['proposition', 'subproposition', 'indicator'], true)) {
@@ -833,6 +849,11 @@ class ObservationReportController extends Controller
             ->join('observations_rating as rt', 'ir.rating_id', '=', 'rt.id')
             ->where('o.group_id', $groupId)
             ->where('o.is_published', true);
+
+        if ($uraId !== null) {
+            $byMe = filter_var($request->query('by_me', false), FILTER_VALIDATE_BOOLEAN);
+            $query->where($byMe ? 'o.observer_id' : 'o.observee_id', $uraId);
+        }
 
         $this->applyDateFilter($query, 'o.created', $request);
 
