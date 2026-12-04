@@ -522,6 +522,12 @@ class ObservationReportController extends Controller
         try {
             $data = $this->computeAdvanceTrends($groupId, $levelId, $request, $uraId);
 
+            if ($uraId !== null) {
+                return response()->json([
+                    'stats' => $data['stats'],
+                ], 200);
+            }
+
             return response()->json([
                 'group'       => ['id' => $group->id, 'title' => $group->title],
                 'level'       => $data['level'],
@@ -995,7 +1001,7 @@ class ObservationReportController extends Controller
 
         $this->applyDateFilter($query, 'o.created', $request);
 
-        $trends = $query->select([
+        $rawTrends = $query->select([
             DB::raw('DATE(o.created) as date'),
             DB::raw('AVG(rt.score) as average_score'),
             DB::raw('COUNT(ir.id) as ratings_count'),
@@ -1003,19 +1009,24 @@ class ObservationReportController extends Controller
         ])
             ->groupBy(DB::raw('DATE(o.created)'))
             ->orderBy(DB::raw('DATE(o.created)'), 'asc')
-            ->get()
-            ->map(fn($row) => [
-                'date'               => Carbon::parse($row->date)->format('Y-m-d'),
-                'average_score'      => round((float) $row->average_score, 2),
-                'ratings_count'      => (int) $row->ratings_count,
-                'observations_count' => (int) $row->observations_count,
-            ])
-            ->values()
-            ->toArray();
+            ->get();
+
+        $trends = $rawTrends->map(fn($row) => [
+            'date'               => Carbon::parse($row->date)->format('Y-m-d'),
+            'average_score'      => round((float) $row->average_score, 2),
+            'ratings_count'      => (int) $row->ratings_count,
+            'observations_count' => (int) $row->observations_count,
+        ])->values()->toArray();
+
+        $stats = $rawTrends->map(fn($row) => [
+            'date'       => Carbon::parse($row->date)->format('Y-m-d'),
+            'avg_rating' => (float) $row->average_score,
+        ])->values()->toArray();
 
         return [
             'level'  => $level,
             'trends' => $trends,
+            'stats'  => $stats,
         ];
     }
 
