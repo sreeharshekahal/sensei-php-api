@@ -169,6 +169,8 @@ Route::middleware('auth.token')->group(function () {
     Route::get('/groups/{groupId}/member-observation-indicators-reports/{uraId}', [ObservationReportController::class, 'memberObservationIndicatorsReport']);
     Route::get('/groups/{groupId}/member-observation-activity-reports/{uraId}', [ObservationReportController::class, 'memberObservationActivityReport']);
     Route::get('/groups/{groupId}/user-role-account/{uraId}/group-user-indicators', [ObservationReportController::class, 'groupUserIndicators']);
+    Route::get('/groups/{groupId}/user-role-account/{uraId}/observation-advance-report/download_report', [ObservationReportController::class, 'downloadAdvanceReport']);
+    Route::get('/groups/{groupId}/user-role-account/{uraId}/observation-advance-report', [ObservationReportController::class, 'advanceReport']);
     Route::get('/groups/{groupId}/observation-advance-report/download_report', [ObservationReportController::class, 'downloadAdvanceReport']);
     Route::get('/groups/{groupId}/observation-advance-report', [ObservationReportController::class, 'advanceReport']);
     Route::get('/groups/{groupId}/advance-trends/{levelId}/download_report', [ObservationReportController::class, 'downloadAdvanceTrends']);
